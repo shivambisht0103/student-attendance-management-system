@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student Attendance Management System</title>
+<style>
+  :root {
+    --bg: #eef1f6;
+    --sheet: #ffffff;
+    --ink: #1c2540;
+    --muted: #5d6783;
+    --line: #d5dbe8;
+    --blue: #243b8f;
+    --red: #c0392b;
+    --green: #1e7a46;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Segoe UI", system-ui, sans-serif; line-height: 1.5;
+  }
+  header { background: var(--blue); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 1.3rem; font-weight: 600; }
+  header p { margin: 2px 0 0; font-size: .9rem; opacity: .8; }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 12px 24px 0; max-width: 900px; margin: 0 auto; }
+  nav button {
+    border: 1px solid var(--line); border-bottom: none; background: #dfe5f1;
+    padding: 9px 16px; font-size: .95rem; cursor: pointer; color: var(--ink);
+    border-radius: 6px 6px 0 0;
+  }
+  nav button.active { background: var(--sheet); font-weight: 600; color: var(--blue); }
+  main {
+    max-width: 900px; margin: 0 auto 40px; background: var(--sheet);
+    border: 1px solid var(--line); padding: 24px 28px 28px 40px;
+    border-left: 3px solid var(--red);   /* margin line, like a register book */
+  }
+  h2 { margin: 0 0 14px; font-size: 1.15rem; }
+  section { display: none; }
+  section.show { display: block; }
+  label { display: block; font-size: .9rem; color: var(--muted); margin-bottom: 4px; }
+  input {
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px;
+    font-size: 1rem; width: 100%; max-width: 280px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-bottom: 14px; }
+  button.btn {
+    background: var(--blue); color: #fff; border: none; padding: 9px 18px;
+    border-radius: 4px; font-size: 1rem; cursor: pointer;
+  }
+  button.btn:hover { background: #1a2d70; }
+  :focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: .9rem; }
+  .msg { margin: 10px 0; min-height: 1.4em; font-weight: 600; }
+  .msg.ok { color: var(--green); }
+  .msg.err { color: var(--red); }
+  .low { background: #fdecea; }
+  .badge-low { color: var(--red); font-weight: 600; }
+  .empty { color: var(--muted); padding: 14px 0; }
+  .pa label { display: inline-flex; align-items: center; gap: 4px; margin: 0 14px 0 0; color: var(--ink); font-size: 1rem; }
+  .pa input { width: auto; }
+  .bar { background: var(--line); height: 8px; border-radius: 4px; width: 100px; display: inline-block; vertical-align: middle; margin-right: 8px; }
+  .bar span { display: block; height: 100%; border-radius: 4px; background: var(--green); }
+  .bar span.low { background: var(--red); }
+  .table-wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Student Attendance Management System</h1>
+  <p>Add students, take daily attendance and track who is falling behind.</p>
+</header>
+
+<nav id="tabs">
+  <button data-tab="students" class="active">Students</button>
+  <button data-tab="mark">Mark attendance</button>
+  <button data-tab="daily">Daily record</button>
+  <button data-tab="summary">Summary</button>
+  <button data-tab="low">Low attendance</button>
+</nav>
+
+<main>
+  <!-- STUDENTS -->
+  <section id="students" class="show">
+    <h2>Add a student</h2>
+    <div class="row">
+      <div><label for="name">Name</label><input id="name"></div>
+      <div><label for="roll">Roll number</label><input id="roll"></div>
+      <button class="btn" onclick="addStudent()">Add student</button>
+    </div>
+    <div id="studentMsg" class="msg"></div>
+    <h2>Registered students</h2>
+    <div id="studentList"></div>
+  </section>
+
+  <!-- MARK ATTENDANCE -->
+  <section id="mark">
+    <h2>Mark attendance</h2>
+    <div class="row">
+      <div><label for="markDate">Date</label><input type="date" id="markDate"></div>
+    </div>
+    <div id="markList"></div>
+    <div id="markMsg" class="msg"></div>
+    <button class="btn" id="saveBtn" onclick="saveAttendance()">Save attendance</button>
+  </section>
+
+  <!-- DAILY -->
+  <section id="daily">
+    <h2>Daily record</h2>
+    <div class="row">
+      <div><label for="viewDate">Date</label><input type="date" id="viewDate"></div>
+      <button class="btn" onclick="viewDaily()">Show record</button>
+    </div>
+    <div id="dailyList"></div>
+  </section>
+
+  <!-- SUMMARY -->
+  <section id="summary">
+    <h2>Attendance summary</h2>
+    <div id="summaryList"></div>
+  </section>
+
+  <!-- LOW -->
+  <section id="low">
+    <h2>Students below 75%</h2>
+    <div id="lowList"></div>
+  </section>
+</main>
+
+<script>
+// ---------- helpers ----------
+function show(id, html) { document.getElementById(id).innerHTML = html; }
+function esc(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+function msg(id, text, ok) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = "msg " + (ok ? "ok" : "err");
+}
+async function get(url) {
+  try { return await (await fetch(url)).json(); }
+  catch (e) { alert("Cannot reach the server. Run main.py and open http://localhost:8000"); throw e; }
+}
+async function post(url, body) {
+  try {
+    const res = await fetch(url, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    return await res.json();
+  } catch (e) {
+    return { ok: false, message: "Cannot reach the server. Run main.py and open http://localhost:8000" };
+  }
+}
+if (location.protocol === "file:") {
+  alert("Do not open index.html directly.\nRun main.py, then open http://localhost:8000");
+}
+function today() { return new Date().toISOString().slice(0, 10); }
+
+// ---------- tabs ----------
+document.querySelectorAll("#tabs button").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("active"));
+    document.querySelectorAll("section").forEach(s => s.classList.remove("show"));
+    b.classList.add("active");
+    document.getElementById(b.dataset.tab).classList.add("show");
+    if (b.dataset.tab === "students") loadStudents();
+    if (b.dataset.tab === "mark") loadMarkList();
+    if (b.dataset.tab === "summary") loadSummary();
+    if (b.dataset.tab === "low") loadLow();
+  };
+});
+
+// ---------- students ----------
+async function loadStudents() {
+  const list = await get("/api/students");
+  if (list.length === 0) { show("studentList", '<div class="empty">No students yet. Add the first one above.</div>'); return; }
+  let rows = list.map(s => `<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td></tr>`).join("");
+  show("studentList", `<table><tr><th>Roll no.</th><th>Name</th></tr>${rows}</table>`);
+}
+async function addStudent() {
+  const name = document.getElementById("name").value;
+  const roll = document.getElementById("roll").value;
+  const r = await post("/api/students", { name, roll });
+  msg("studentMsg", r.message, r.ok);
+  if (r.ok) { document.getElementById("name").value = ""; document.getElementById("roll").value = ""; loadStudents(); }
+}
+
+// ---------- mark attendance ----------
+let markStudents = [];
+async function loadMarkList() {
+  markStudents = await get("/api/students");
+  if (markStudents.length === 0) {
+    show("markList", '<div class="empty">Add students first, then come back to mark attendance.</div>');
+    document.getElementById("saveBtn").style.display = "none";
+    return;
+  }
+  document.getElementById("saveBtn").style.display = "";
+  let rows = markStudents.map(s => `
+    <tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td>
+    <td class="pa">
+      <label><input type="radio" name="st_${esc(s.roll)}" value="P" checked> Present</label>
+      <label><input type="radio" name="st_${esc(s.roll)}" value="A"> Absent</label>
+    </td></tr>`).join("");
+  show("markList", `<table><tr><th>Roll no.</th><th>Name</th><th>Status</th></tr>${rows}</table>`);
+}
+async function saveAttendance() {
+  const date = document.getElementById("markDate").value;
+  if (!date) { msg("markMsg", "Choose a date first.", false); return; }
+  const records = {};
+  markStudents.forEach(s => {
+    records[s.roll] = document.querySelector(`input[name="st_${CSS.escape(s.roll)}"]:checked`).value;
+  });
+  const r = await post("/api/attendance", { date, records });
+  msg("markMsg", r.message, r.ok);
+}
+
+// ---------- daily record ----------
+async function viewDaily() {
+  const date = document.getElementById("viewDate").value;
+  if (!date) { show("dailyList", '<div class="empty">Choose a date.</div>'); return; }
+  const r = await get("/api/attendance?date=" + date);
+  if (!r.found) { show("dailyList", '<div class="empty">No attendance recorded for this date.</div>'); return; }
+  let rows = r.rows.map(x => `<tr><td>${esc(x.roll)}</td><td>${esc(x.name)}</td>
+    <td>${x.status === "P" ? "Present" : x.status === "A" ? '<span class="badge-low">Absent</span>' : "-"}</td></tr>`).join("");
+  show("dailyList", `<table><tr><th>Roll no.</th><th>Name</th><th>Status</th></tr>${rows}</table>`);
+}
+
+// ---------- summary ----------
+function summaryTable(list) {
+  let rows = list.map(s => `
+    <tr class="${s.low ? "low" : ""}">
+      <td>${esc(s.roll)}</td><td>${esc(s.name)}</td>
+      <td>${s.attended} / ${s.held}</td>
+      <td><span class="bar"><span class="${s.low ? "low" : ""}" style="width:${s.percent}%"></span></span>${s.percent}%</td>
+    </tr>`).join("");
+  return `<div class="table-wrap"><table><tr><th>Roll no.</th><th>Name</th><th>Attended / Held</th><th>Percentage</th></tr>${rows}</table></div>`;
+}
+async function loadSummary() {
+  const list = await get("/api/summary");
+  if (list.length === 0) { show("summaryList", '<div class="empty">No students yet.</div>'); return; }
+  show("summaryList", summaryTable(list));
+}
+async function loadLow() {
+  const list = (await get("/api/summary")).filter(s => s.low);
+  if (list.length === 0) { show("lowList", '<div class="empty">Nobody is below 75% right now.</div>'); return; }
+  show("lowList", summaryTable(list));
+}
+
+// ---------- start ----------
+document.getElementById("markDate").value = today();
+document.getElementById("viewDate").value = today();
+loadStudents();
+</script>
+</body>
+</html>
